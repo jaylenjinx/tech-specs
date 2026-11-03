@@ -1159,7 +1159,7 @@ function ma3CSV(v){
 
 /* ---------- MVR export: GeneralSceneDescription.xml in a stored (uncompressed) zip ----------
    MVR axes: millimetres, X across (negative = stage right), Y upstage from the DSE, Z up from the floor.
-   Fixtures keep the default orientation (beam pointing down). GDTF files aren't included. */
+   Fixtures keep the default orientation (beam pointing down). GDTF files aren't included; truss models are (see trussGLB). */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
 function zipStore(files){
@@ -1184,9 +1184,43 @@ function mvrXML(v){
   const fixtureXML=f=>{const row=rowFor(v,idx,f),name=row?row[1]:f.name,mode=row?row[2]:"",idn=/^\d+$/.test(String(f.id))?String(f.id):"0";
     const addr=row&&row[4]>0&&row[5]>0?`<Addresses><Address break="0">${(row[4]-1)*512+row[5]}</Address></Addresses>`:"";
     return `<Fixture name="${xmlEsc(name+" "+f.id)}" uuid="${uuid()}"><Matrix>{1,0,0}{0,1,0}{0,0,1}{${mm(f.x)},${mm(f.y)},${mm(f.z+deck)}}</Matrix><GDTFSpec>${xmlEsc(name)}.gdtf</GDTFSpec><GDTFMode>${xmlEsc(mode)}</GDTFMode>${fref[f.id]?`<Focus>${fref[f.id]}</Focus>`:""}<FixtureID>${xmlEsc(f.id)}</FixtureID><FixtureIDNumeric>${idn}</FixtureIDNumeric><UnitNumber>0</UnitNumber>${addr}</Fixture>`};
-  const body=(fpts.length?`<Layer name="Focus points" uuid="${uuid()}"><ChildList>${fpts.join("")}</ChildList></Layer>`:"")+[...layers].map(([name,list])=>`<Layer name="${xmlEsc(name)}" uuid="${uuid()}"><ChildList>${list.map(fixtureXML).join("")}</ChildList></Layer>`).join("");
+  const truss=trussPieces(r).map(t=>{const a=t.a,b=t.b,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,f=trussFile(L);
+    return `<Truss name="${xmlEsc(t.n)}" uuid="${uuid()}"><Matrix>{${ux.toFixed(6)},${uy.toFixed(6)},0}{${(-uy).toFixed(6)},${ux.toFixed(6)},0}{0,0,1}{${mm(a[0])},${mm(a[1])},${mm(t.z+deck)}}</Matrix><Geometries><Geometry3D fileName="${f}"/></Geometries><FixtureID></FixtureID><FixtureIDNumeric>0</FixtureIDNumeric></Truss>`});
+  const body=(truss.length?`<Layer name="Truss" uuid="${uuid()}"><ChildList>${truss.join("")}</ChildList></Layer>`:"")+(fpts.length?`<Layer name="Focus points" uuid="${uuid()}"><ChildList>${fpts.join("")}</ChildList></Layer>`:"")+[...layers].map(([name,list])=>`<Layer name="${xmlEsc(name)}" uuid="${uuid()}"><ChildList>${list.map(fixtureXML).join("")}</ChildList></Layer>`).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<GeneralSceneDescription verMajor="1" verMinor="6" provider="Sydney Venue Spec Pack" providerVersion="1.0"><UserData/><Scene><AUXData/><Layers>${body}</Layers></Scene></GeneralSceneDescription>\n`}
-function buildMVR(v){return zipStore([{name:"GeneralSceneDescription.xml",data:new TextEncoder().encode(mvrXML(v))}])}
+/* Truss: one 290 mm box truss per bar and plot segment, hung so its bottom chords sit at the fixtures' clamp height.
+   Each length gets its own GLB model (glTF units are metres), placed by the Truss Matrix along the bar. */
+const TRUSS_W=0.29,TRUSS_TUBE=0.048,TRUSS_LACE=0.02;
+function trussPieces(r){return[...r.bars.map(b=>({n:b.n,a:[b.x0,b.y],b:[b.x1,b.y],z:b.z})),
+  ...(r.segs||[]).map((sg,i)=>({n:sg.n||"Truss "+(i+1),a:sg.a,b:sg.b,z:sg.z}))].filter(t=>Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1])>0.01)}
+function trussGLB(L){
+  const pos=[],idx=[];
+  const prism=(p,q,d)=>{const ax=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],n=Math.hypot(...ax),a=ax.map(c=>c/n),ref=Math.abs(a[2])<0.9?[0,0,1]:[1,0,0];
+    let u=[a[1]*ref[2]-a[2]*ref[1],a[2]*ref[0]-a[0]*ref[2],a[0]*ref[1]-a[1]*ref[0]];const un=Math.hypot(...u);u=u.map(c=>c/un);
+    const v=[a[1]*u[2]-a[2]*u[1],a[2]*u[0]-a[0]*u[2],a[0]*u[1]-a[1]*u[0]],h=d/2,o=pos.length/3;
+    for(const c of[p,q])for(const[s,t]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const w=[0,1,2].map(i=>c[i]+h*(s*u[i]+t*v[i]));pos.push(w[0],w[2],-w[1])}   /* glTF is Y-up: store MVR (x, y, z) as (x, z, -y) */
+    for(let k=0;k<4;k++){const m=(k+1)%4;idx.push(o+k,o+m,o+4+m,o+k,o+4+m,o+4+k)}
+    idx.push(o,o+2,o+1,o,o+3,o+2,o+4,o+5,o+6,o+4,o+6,o+7)};
+  const h=TRUSS_W/2-TRUSS_TUBE/2,lo=TRUSS_TUBE/2,hi=TRUSS_W-TRUSS_TUBE/2;   /* local X along the truss, Y across, Z up from the bottom chords' underside */
+  const C=[[-h,lo],[h,lo],[h,hi],[-h,hi]];C.forEach(([y,z])=>prism([0,y,z],[L,y,z],TRUSS_TUBE));
+  const bays=Math.max(1,Math.round(L/0.5)),bay=L/bays;
+  for(let f=0;f<4;f++){const[y0,z0]=C[f],[y1,z1]=C[(f+1)%4];
+    for(let i=0;i<bays;i++){const xa=i*bay,xb=xa+bay,up=(i+f)%2;prism([xa,up?y0:y1,up?z0:z1],[xb,up?y1:y0,up?z1:z0],TRUSS_LACE)}}
+  const P=new Float32Array(pos),I=new Uint16Array(idx),mn=[0,1,2].map(i=>Math.min(...P.filter((_,k)=>k%3===i))),mx=[0,1,2].map(i=>Math.max(...P.filter((_,k)=>k%3===i)));
+  const json={asset:{version:"2.0",generator:"Sydney Venue Spec Pack"},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],
+    meshes:[{name:"Box truss",primitives:[{attributes:{POSITION:0},indices:1,material:0}]}],materials:[{name:"Truss",doubleSided:true,pbrMetallicRoughness:{baseColorFactor:[0.75,0.77,0.8,1],metallicFactor:0.8,roughnessFactor:0.4}}],
+    buffers:[{byteLength:P.byteLength+I.byteLength}],bufferViews:[{buffer:0,byteOffset:0,byteLength:P.byteLength,target:34962},{buffer:0,byteOffset:P.byteLength,byteLength:I.byteLength,target:34963}],
+    accessors:[{bufferView:0,componentType:5126,count:P.length/3,type:"VEC3",min:mn,max:mx},{bufferView:1,componentType:5123,count:I.length,type:"SCALAR"}]};
+  const pad=(b,fill)=>{const n=(4-b.length%4)%4,o=new Uint8Array(b.length+n).fill(fill);o.set(b);return o};
+  const B=pad(new Uint8Array([...new Uint8Array(P.buffer),...new Uint8Array(I.buffer)]),0);
+  json.buffers[0].byteLength=B.length;const J2=pad(new TextEncoder().encode(JSON.stringify(json)),0x20);
+  const out=new Uint8Array(12+8+J2.length+8+B.length),dv=new DataView(out.buffer);
+  dv.setUint32(0,0x46546C67,true);dv.setUint32(4,2,true);dv.setUint32(8,out.length,true);
+  dv.setUint32(12,J2.length,true);dv.setUint32(16,0x4E4F534A,true);out.set(J2,20);
+  dv.setUint32(20+J2.length,B.length,true);dv.setUint32(24+J2.length,0x004E4942,true);out.set(B,28+J2.length);return out}
+let trussFiles=null;   /* file name -> GLB bytes, filled while mvrXML runs */
+const trussFile=L=>{const name=`truss_${Math.round(L*1000)}mm.glb`;if(trussFiles&&!trussFiles.has(name))trussFiles.set(name,trussGLB(L));return name};
+function buildMVR(v){trussFiles=new Map();const xml=mvrXML(v),files=[{name:"GeneralSceneDescription.xml",data:new TextEncoder().encode(xml)},...[...trussFiles].map(([name,data])=>({name,data}))];trussFiles=null;return zipStore(files)}
 
 function render(id){
   const v=VENUES.find(x=>x.id===id)||VENUES[0];
@@ -1206,7 +1240,7 @@ function render(id){
   else h+=block("Lighting plan","Hover or click a fixture to find it in the patch",`<div class="viz">
       <div class="plan" id="plan-box"><div class="vhd"><span>Plan view, upstage at top</span><div class="btns"><button type="button" id="fs-plan" aria-pressed="false">Fullscreen</button></div></div><div class="scroll">${planSVG(v)}</div></div>
       <div class="three" id="three-box"><div class="vhd"><span>3D view</span><div class="btns"><button type="button" id="z-spin" aria-pressed="${spinPref}">Spin</button><button type="button" id="z-in" aria-label="Zoom in">+</button><button type="button" id="z-out" aria-label="Zoom out">\u2212</button><button type="button" id="z-beam" aria-pressed="true">Beams</button><button type="button" id="z-reset">Reset</button><button type="button" id="fs-3d" aria-pressed="false">Fullscreen</button></div></div><div class="stage3d" id="s3d"></div></div>
-    </div>${legend(rg)}<p class="vnote">${esc(rg.note)}</p><div class="tools"><button class="btn" type="button" id="mvr-save" hidden>Save MVR</button><button class="btn" type="button" id="ma3-save" hidden>Save MA3 import CSV</button><button class="btn" type="button" id="ma3-copy">Copy MA3 import CSV</button><span class="count" id="ma3-msg">MVR: the rig as a 3D scene for MA3, Vectorworks or Capture. MA3 CSV: for the Venue Patch Import plugin (positions, focus and placeholders).</span></div>`);
+    </div>${legend(rg)}<p class="vnote">${esc(rg.note)}</p><div class="tools"><button class="btn" type="button" id="mvr-save" hidden>Save MVR</button><button class="btn" type="button" id="ma3-save" hidden>Save MA3 import CSV</button><button class="btn" type="button" id="ma3-copy">Copy MA3 import CSV</button><span class="count" id="ma3-msg">MVR: the rig and its truss as a 3D scene for MA3, Vectorworks or Capture. MA3 CSV: for the Venue Patch Import plugin (positions, focus and placeholders).</span></div>`);
   if(v.drawings&&v.drawings.length)h+=block("Venue drawings","The original sheets. Click one to view it full size.",`<div class="drawings">${v.drawings.map(([src,t,c])=>`<figure><a href="${src}" data-lb="${src}" aria-label="Open ${esc(t)} full size"><img src="${src}" alt="${esc(t)}" loading="lazy"></a><figcaption><b>${esc(t)}.</b> ${esc(c)}</figcaption></figure>`).join("")}</div>`);
   if(v.network)h+=block("DMX network","Enmore DMX node gateway upgrade",`<div class="cols"><div class="card">${kvTable(v.network.slice(0,6))}</div><div class="card">${kvTable(v.network.slice(6))}</div></div>`);
   if(v.info)h+=block("Stage, power and audio","",`<div class="cols">${v.info.map(([t,rows])=>`<div class="card"><h4>${esc(t)}</h4>${kvTable(rows)}</div>`).join("")}</div>`);
