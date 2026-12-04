@@ -445,17 +445,19 @@ const RIGS={};
 /* ---------- more Century venues ---------- */
 const P=(id,fx,mode,ch,u,a,loc)=>[id,fx,mode,ch,u,a,loc];
 const MANNING_PATCH=[
- ["LX1 (upstage truss)"],
- ...[1,29,57,85].map((a,i)=>P(101+i,"Ayrton Mistral-S","Standard 28ch",28,1,a,"LX1")),
- ...[113,169,225,281].map((a,i)=>P(201+i,"Chauvet Rogue R2 Wash","56ch",56,1,a,"LX1")),
- P(301,"Chauvet COLORado Strike M","74ch",74,1,337,"LX1 dropper, SR"),P(302,"Chauvet COLORado Strike M","74ch",74,1,411,"LX1 dropper, SL"),
- ["LX2 and side truss"],
- ...[1,57,113,169].map((a,i)=>P(205+i,"Chauvet Rogue R2 Wash","56ch",56,2,a,"LX2")),
- P(401,"Chauvet Strike Array","8ch",8,2,225,"LX2"),P(402,"Chauvet Strike Array","8ch",8,2,233,"LX2"),
- ...[263,273,283,293].map((a,i)=>P(601+i,"Chauvet COLORdash Par Quad 18","10ch",10,2,a,i<2?"Side truss SR, top side":"Side truss SL, top side")),
- ["FOH and floor"],
- ...[1,57,113,169].map((a,i)=>P(209+i,"Chauvet Rogue R2 Wash","56ch",56,3,a,"FOH truss")),
- P(801,"Vari-Lite VLX (VL3500 Wash on the plot)","Mode 2",72,4,1,"Floor DSR, on the speaker stack"),P(802,"Vari-Lite VLX (VL3500 Wash on the plot)","Mode 2",72,4,73,"Floor DSL, on the speaker stack")];
+ ["Upstage truss (universe 1)"],
+ ...[0,1,2,3,4,5,6].map(i=>P(101+i,"Clay Paky Mini-B","Extended RGBW 16 bit",29,1,1+29*i,"US truss: Mini B "+(i+1))),
+ ...[0,1,2,3,4,5].map(i=>P(201+i,"Ayrton Mistral-S","Standard",28,1,204+28*i,"US truss: Mistral "+(i+1))),
+ ["Side and downstage truss, wall bars (universe 2)"],
+ P(301,"Chauvet Color Strike M","74ch",74,2,1,"USR wall bar: Strobe SR"),P(302,"Chauvet Color Strike M","74ch",74,2,75,"USL wall bar: Strobe SL"),
+ P(401,"Chauvet Strike Array 2","8ch",8,2,149,"DS truss: Mole SR"),P(402,"Chauvet Strike Array 2","8ch",8,2,157,"DS truss: Mole SL"),
+ ...[["SR truss: Side R2 USR"],["SL truss: Side R2 USL"],["SR truss: Side R2 DSR"],["SL truss: Side R2 DSL"]].map(([l],i)=>P(501+i,"Chauvet Rogue R2 Wash","56ch",56,2,165+56*i,l)),
+ P(601,"Chauvet Rogue R2 Wash","56ch",56,2,389,"DS truss: DS R2 SR"),P(602,"Chauvet Rogue R2 Wash","56ch",56,2,445,"DS truss: DS R2 SL"),
+ ["Floor (universe 3)"],
+ P(701,"Chauvet Rogue R2 Wash","56ch",56,3,1,"SR PA stack: FLR R2 DSR"),P(702,"Chauvet Rogue R2 Wash","56ch",56,3,57,"SL PA stack: FLR R2 DSL"),
+ P(666,"F-3 Fazer","Mode 0",2,3,511,"Floor (not on the plot; position assumed)"),
+ ["FOH bar (universe 4)"],
+ ...["SR","MSR","MSL","SL"].map((n,i)=>P(1+i,"Chauvet Rogue R2 Wash","56ch",56,4,1+56*i,"FOH LX bar: FOH R2 "+n))];
 
 const ECP="ProLights EclProfile CT+IP",ECF="ProLights EclFresnel CT+M";
 const THEATRE_PATCH=[
@@ -502,18 +504,19 @@ const HALL_PATCH=[
  P(213,ACF,"Control",1,1,24,"LX4"),P(81,RAMA,"Control",1,1,23,"LX4"),P(705,V6,"Extended",43,14,1,"LX4"),P(82,RAMA,"Control",1,1,18,"LX4"),P(706,V6,"Extended",43,14,44,"LX4"),
  P(83,RAMA,"Control",1,1,13,"LX4"),P(707,V6,"Extended",43,14,87,"LX4"),P(84,RAMA,"Control",1,1,8,"LX4"),P(708,V6,"Extended",43,14,130,"LX4"),P(85,RAMA,"Control",1,1,2,"LX4"),P(214,ACF,"Control",1,1,1,"LX4")];
 
-(()=>{ /* Manning Bar: measured off the to-scale 2023 lighting sheet (9 m stage) */
-  const FOH=bar("FOH truss",-3.67,3.3,-4.5,4.5),L2=bar("LX2",1.34,3.4,-3.24,3.24),L1=bar("LX1",3.86,3.4,-3.24,3.24);
-  const MS="Ayrton Mistral-S",RG="Chauvet Rogue R2 Wash";
+(()=>{ /* Manning Bar: measured off the to-scale (1:40) 2026 install plot (9 m stage) */
+  const FOH=bar("FOH LX bar",-3.57,3.3,-4.5,4.5),DS=bar("DS truss",1.44,3.4,-3.24,3.24),US=bar("US truss",3.98,3.4,-3.24,3.24);
+  const MS="Ayrton Mistral-S",RG="Chauvet Rogue R2 Wash",MB="Clay Paky Mini-B",CS="Chauvet Color Strike M",SA="Chauvet Strike Array 2";
   RIGS.manning={stage:{w:9,d:4.6,deck:0.85},
-    note:"Redrawn from the venue's 2023 lighting sheet, which is drawn to scale, with its patch. Trims are estimated from the 3.6 m deck-to-grid height.",
-    bars:[FOH,L2,L1],segs:[{n:"",a:[-3.24,1.34],b:[-3.24,3.86],z:3.4},{n:"",a:[3.24,1.34],b:[3.24,3.86],z:3.4}],
-    fx:[...on(L1,[[201,"wash",-2.71,0.12,RG],[101,"spot",-2.09,-0.12,MS],[202,"wash",-1.27,0.12,RG],[102,"spot",-0.52,-0.12,MS],[103,"spot",0.73,-0.12,MS],[203,"wash",1.42,0.12,RG],[104,"spot",2.1,-0.12,MS],[204,"wash",2.68,0.12,RG]]),
-      at(301,"strobe",-2.58,3.35,2.6,"Chauvet COLORado Strike M","LX1 dropper"),at(302,"strobe",2.62,3.35,2.6,"Chauvet COLORado Strike M","LX1 dropper"),
-      ...on(L2,[[205,"wash",-1.97,0,RG],[401,"blind",-1.27,0,"Chauvet Strike Array"],[206,"wash",-0.52,0,RG],[207,"wash",0.73,0,RG],[402,"blind",1.38,0,"Chauvet Strike Array"],[208,"wash",2.1,0,RG]]),
-      at(601,"par",-3.24,1.98,3.4,"COLORdash Par Quad 18","Side truss SR"),at(602,"par",-3.24,1.55,3.4,"COLORdash Par Quad 18","Side truss SR"),at(603,"par",3.24,1.98,3.4,"COLORdash Par Quad 18","Side truss SL"),at(604,"par",3.24,1.6,3.4,"COLORdash Par Quad 18","Side truss SL"),
-      ...on(FOH,[[209,"wash",-4.01,0,RG],[210,"wash",-1.33,0,RG],[211,"wash",1.36,0,RG],[212,"wash",4.05,0,RG]]),
-      at(801,"wash",-5.16,-0.35,0.3,"Vari-Lite VLX","Floor DSR"),at(802,"wash",5,-0.35,0.3,"Vari-Lite VLX","Floor DSL")]};
+    note:"Positions from the 2026 install plot, which is drawn to scale; IDs, names, modes and addresses from the MA3 show patch. The hazer (666) is not on the plot, so its position is assumed. The truss is a box: US and DS bars joined by side truss SR and SL. Trims and the wall bar height are estimates from the 3.6 m deck-to-grid height.",
+    bars:[FOH,DS,US],segs:[{n:"",a:[-3.24,1.44],b:[-3.24,3.98],z:3.4},{n:"",a:[3.24,1.44],b:[3.24,3.98],z:3.4}],
+    fx:[...on(US,[[101,"wash",-2.71,0,MB],[201,"spot",-2.25,0,MS],[102,"wash",-1.8,0,MB],[202,"spot",-1.36,0,MS],[103,"wash",-0.91,0,MB],[203,"spot",-0.45,0,MS],[104,"wash",0,0,MB],
+        [204,"spot",0.45,0,MS],[105,"wash",0.91,0,MB],[205,"spot",1.36,0,MS],[106,"wash",1.8,0,MB],[206,"spot",2.25,0,MS],[107,"wash",2.71,0,MB]]),
+      at(301,"strobe",-3.68,4.3,3.4,CS,"USR wall bar"),at(302,"strobe",3.67,4.3,3.4,CS,"USL wall bar"),
+      at(501,"wash",-3.24,3.32,3.4,RG,"SR truss"),at(503,"wash",-3.24,2.08,3.4,RG,"SR truss"),at(502,"wash",3.24,3.32,3.4,RG,"SL truss"),at(504,"wash",3.24,2.08,3.4,RG,"SL truss"),
+      ...on(DS,[[601,"wash",-2.09,0,RG],[401,"blind",-1.59,0,SA],[402,"blind",1.59,0,SA],[602,"wash",2.09,0,RG]]),
+      ...on(FOH,[[1,"wash",-4.01,0,RG],[2,"wash",-1.33,0,RG],[3,"wash",1.36,0,RG],[4,"wash",4.05,0,RG]]),
+      at(701,"wash",-5.08,-0.3,0.3,RG,"SR PA stack"),at(702,"wash",5.08,-0.3,0.3,RG,"SL PA stack"),at(666,"haze",-4.05,2.7,0.15,"F-3 Fazer","Floor, position assumed")]};
 })();
 (()=>{ /* Concourse Theatre: fly lines from the October 2025 plot, distances from the setting line */
   const B2=bar("Bridge 2",-15.8,9,-6.3,6.3,{planY:-3.4,dimNote:"15.8 m out"}),L1=bar("LX1",2.7,8,-8.25,8.25),L2=bar("LX2",4.7,8,-8.25,8.25),L3=bar("LX3",6.5,8,-8.25,8.25),L4=bar("LX4",7.5,8,-8.25,8.25),L5=bar("LX5",9.1,8,-8.25,8.25);
@@ -564,14 +567,14 @@ const HALL_PATCH=[
 
 VENUES.push(
 { id:"manning", tab:"Manning Bar", name:"Manning Bar", addr:"Level 2, Manning Building, University of Sydney, Manning Road, Camperdown NSW",
-  chips:[["ok","Spec: 2026"],["warn","Plot and patch: 2023 sheet"]],
-  stats:[["9 \u00d7 4.6 m","Stage W \u00d7 D"],["850 mm","Stage height"],["3.6 m","Deck to grid"],["26","Fixtures"],["4","DMX universes"],["grandMA3","Compact"]],
-  rig:{title:"House rig",src:"Manning 2026 tech spec and 2023 lighting sheet",
+  chips:[["ok","Spec: 2026"],["ok","Plot and patch: 2026 install"]],
+  stats:[["9 \u00d7 4.6 m","Stage W \u00d7 D"],["850 mm","Stage height"],["3.6 m","Deck to grid"],["30","Fixtures"],["4","DMX universes"],["grandMA3","Compact"]],
+  rig:{title:"House rig",src:"Manning 2026 tech spec and 2026 install plot",
     groups:[["Control",["grandMA3 Compact","Netron EN12 node, sACN","The 2026 spec says 3 universes; the patch uses 4"]],
-            ["Fixtures",[["4","Ayrton Mistral-S"],["12","Chauvet Rogue R2 Wash"],["2","Chauvet COLORado Strike M"],["2","Chauvet Strike Array"],["4","Chauvet COLORdash Par Quad 18"],["2","Vari-Lite VLX on the floor"]]],
+            ["Fixtures",[["7","Clay Paky Mini-B"],["6","Ayrton Mistral-S"],["12","Chauvet Rogue R2 Wash"],["2","Chauvet Color Strike M"],["2","Chauvet Strike Array 2"],["1","F-3 Fazer hazer"]]],
             ["Video and DJ",["Panasonic PT-EX610E, 6,200 lm, long throw","8 m front screen or 5 m back screen","4 \u00d7 CDJ-3000, 2 \u00d7 DJM-900NXS2, 2 \u00d7 CDJ-2000NXS"]]]},
-  patch:{rows:MANNING_PATCH,title:"Patch (2023 lighting sheet)",src:"Manning-bar-2023_lighting_V1, uploaded September 2026"},
-  drawings:[["img/manning-plot.png","Lighting plot, 2023 sheet","LX1 and LX2 on a box truss, the FOH truss, and VLX units on the speaker stacks."]],
+  patch:{rows:MANNING_PATCH,title:"Patch (2026 install)",src:"grandMA3 show patch, December 2026. The plot (v2027) still shows the older IDs: 505/506 are now 601/602, 507/508 are 701/702 and 509\u2013512 are 1\u20134."},
+  drawings:[["img/manning-plot.png","Lighting plot, 2026 install","Box truss over the stage (US, DS and side truss), Color Strike M on the upstage wall bars, Rogue washes on the PA stacks and the FOH bar."]],
   info:[["Stage",[["Width","9 m"],["Depth","4.6 m"],["Height from dancefloor","850 mm"],["Deck to grid","3.6 m"],["Backdrop","Up to 6 \u00d7 3.2 m on a fixed bar"],["Drapes","Black velvet front, opera wool back"]]],
         ["Audio",[["PA","d&b V12 and V8, V-Sub and J-Infra"],["FOH","DiGiCo Quantum 225, MQ Rack"],["Monitors","dLive C3500, CDM48"],["Wedges","12 \u00d7 d&b M4, 7 sends plus drum sub and cue"],["Split","48 inputs, passive 3-way"]]],
         ["Load in",[["Dock","Manning Road, by the zebra crossing"],["Lift door","1,160 W \u00d7 2,080 H mm"],["Lift interior","1,600 \u00d7 1,900 \u00d7 2,400 mm"],["Ramp to stage","1,200 mm wide"],["Access","6 m JLG EWP, yellow card needed"]]],
